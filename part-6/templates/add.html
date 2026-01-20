@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Add Product</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/minecraft.css') }}">
+</head>
+<body>
+    <div class="mc-form-container">
+        <h1>Add New Product</h1>
+        
+        <div class="mc-form-panel">
+            <form method="POST">
+                <label class="mc-label">Name:</label>
+                <input type="text" name="name" class="mc-input" required><br><br>
+                
+                <label class="mc-label">Quantity:</label>
+                <input type="number" name="quantity" class="mc-input" required><br><br>
+                
+                <label class="mc-label">Price:</label>
+                <input type="number" name="price" class="mc-input" step="0.01" required><br><br>
+                
+                <button type="submit" class="mc-button">Submit</button>
+            </form>
+        </div>
+        
+        <br>
+        <a href="/" class="mc-button">Back to Home</a>
+    </div>
+</body>
+</html>
