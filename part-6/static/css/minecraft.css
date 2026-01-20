@@ -1,0 +1,229 @@
+@font-face {
+    font-family: 'Minecraft';
+    src: url('../fonts/minecraft.ttf') format('truetype'),
+         url('../fonts/Minecraftia.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #1e1e1e;
+    background-image: 
+        repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px),
+        repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+    color: #e0e0e0;
+    font-family: 'Minecraft', 'Courier New', monospace;
+    padding: 40px 20px;
+    min-height: 100vh;
+    image-rendering: pixelated;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: crisp-edges;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+h1 {
+    color: #ffffff;
+    text-shadow: 4px 4px 0px #000000;
+    margin-bottom: 30px;
+    font-size: 3em;
+    text-align: center;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.mc-button {
+    display: inline-block;
+    padding: 12px 24px;
+    background-color: #8b8b8b;
+    background-image: 
+        linear-gradient(180deg, #9d9d9d 0%, #8b8b8b 50%, #7a7a7a 100%);
+    color: #ffffff;
+    border: 4px solid;
+    border-top-color: #ffffff;
+    border-left-color: #ffffff;
+    border-right-color: #555555;
+    border-bottom-color: #555555;
+    text-decoration: none;
+    font-family: 'Minecraft', 'Courier New', monospace;
+    font-size: 1.2em;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 2px #000000;
+    transition: all 0.1s ease;
+    text-shadow: 2px 2px 0px #000000;
+    margin-bottom: 20px;
+}
+
+.mc-button:hover {
+    background-color: #9d9d9d;
+    background-image: 
+        linear-gradient(180deg, #aeaeae 0%, #9d9d9d 50%, #8b8b8b 100%);
+}
+
+.mc-button:active {
+    background-color: #7a7a7a;
+    background-image: 
+        linear-gradient(180deg, #8b8b8b 0%, #7a7a7a 50%, #696969 100%);
+    border-top-color: #555555;
+    border-left-color: #555555;
+    border-right-color: #ffffff;
+    border-bottom-color: #ffffff;
+    transform: translateY(2px);
+    box-shadow: inset 0 0 0 2px #000000, inset 0 4px 8px rgba(0,0,0,0.3);
+}
+
+.mc-button-red {
+    background-color: #8b1a1a;
+    background-image: 
+        linear-gradient(180deg, #9d2a2a 0%, #8b1a1a 50%, #7a0a0a 100%);
+    border-top-color: #ff5555;
+    border-left-color: #ff5555;
+    border-right-color: #550000;
+    border-bottom-color: #550000;
+    color: #ffffff;
+    padding: 6px 12px;
+    font-size: 1em;
+}
+
+.mc-button-red:hover {
+    background-color: #9d2a2a;
+    background-image: 
+        linear-gradient(180deg, #ae3a3a 0%, #9d2a2a 50%, #8b1a1a 100%);
+}
+
+.mc-button-red:active {
+    background-color: #7a0a0a;
+    background-image: 
+        linear-gradient(180deg, #8b1a1a 0%, #7a0a0a 50%, #690000 100%);
+    border-top-color: #550000;
+    border-left-color: #550000;
+    border-right-color: #ff5555;
+    border-bottom-color: #ff5555;
+}
+
+.mc-panel {
+    background-color: #3c3c3c;
+    background-image: 
+        linear-gradient(180deg, #4a4a4a 0%, #3c3c3c 50%, #2e2e2e 100%);
+    border: 4px solid;
+    border-top-color: #555555;
+    border-left-color: #555555;
+    border-right-color: #1a1a1a;
+    border-bottom-color: #1a1a1a;
+    box-shadow: inset 0 0 0 2px #000000, inset 0 4px 8px rgba(0,0,0,0.5);
+    padding: 30px;
+}
+
+.mc-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background-color: #2e2e2e;
+    border: 4px solid;
+    border-top-color: #1a1a1a;
+    border-left-color: #1a1a1a;
+    border-right-color: #555555;
+    border-bottom-color: #555555;
+    box-shadow: inset 0 0 0 2px #000000, inset 0 4px 8px rgba(0,0,0,0.5);
+}
+
+.mc-table th {
+    background-color: #4a4a4a;
+    background-image: 
+        linear-gradient(180deg, #5a5a5a 0%, #4a4a4a 50%, #3a3a3a 100%);
+    color: #ffffff;
+    padding: 12px;
+    text-align: left;
+    border: 2px solid #000000;
+    border-top-color: #6a6a6a;
+    border-left-color: #6a6a6a;
+    border-right-color: #2a2a2a;
+    border-bottom-color: #2a2a2a;
+    text-shadow: 2px 2px 0px #000000;
+    font-size: 1.1em;
+}
+
+.mc-table td {
+    padding: 12px;
+    border: 2px solid #000000;
+    border-top-color: #3a3a3a;
+    border-left-color: #3a3a3a;
+    border-right-color: #1a1a1a;
+    border-bottom-color: #1a1a1a;
+    background-color: #2e2e2e;
+}
+
+.mc-table tr:nth-child(even) td {
+    background-color: #262626;
+}
+
+.mc-table tr:hover td {
+    background-color: #3a3a3a;
+}
+
+.mc-input {
+    width: 100%;
+    padding: 12px;
+    background-color: #1a1a1a;
+    background-image: 
+        linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 50%, #0a0a0a 100%);
+    border: 4px solid;
+    border-top-color: #0a0a0a;
+    border-left-color: #0a0a0a;
+    border-right-color: #3a3a3a;
+    border-bottom-color: #3a3a3a;
+    color: #ffffff;
+    font-family: 'Minecraft', 'Courier New', monospace;
+    font-size: 1em;
+    margin-bottom: 20px;
+    box-shadow: inset 0 0 0 2px #000000, inset 0 4px 8px rgba(0,0,0,0.5);
+    transition: all 0.1s ease;
+}
+
+.mc-input:focus {
+    outline: none;
+    background-color: #2a2a2a;
+    background-image: 
+        linear-gradient(180deg, #3a3a3a 0%, #2a2a2a 50%, #1a1a1a 100%);
+    border-top-color: #4a4a4a;
+    border-left-color: #4a4a4a;
+    border-right-color: #0a0a0a;
+    border-bottom-color: #0a0a0a;
+}
+
+.mc-label {
+    display: block;
+    color: #ffffff;
+    margin-bottom: 8px;
+    font-size: 1.2em;
+    text-shadow: 2px 2px 0px #000000;
+    font-weight: bold;
+}
+
+.mc-form-container {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.mc-form-panel {
+    background-color: #3c3c3c;
+    background-image: 
+        linear-gradient(180deg, #4a4a4a 0%, #3c3c3c 50%, #2e2e2e 100%);
+    border: 4px solid;
+    border-top-color: #555555;
+    border-left-color: #555555;
+    border-right-color: #1a1a1a;
+    border-bottom-color: #1a1a1a;
+    box-shadow: inset 0 0 0 2px #000000, inset 0 4px 8px rgba(0,0,0,0.5);
+    padding: 30px;
+}

@@ -80,7 +80,7 @@ def get_book(id):
 
 
 # POST /api/books - Create new book
-@app.route('/api/books', methods=['POST'])
+@app.route('/api/books/', methods=['POST'])
 def create_book():
     data = request.get_json()  # Get JSON data from request body
 
