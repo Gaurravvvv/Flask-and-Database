@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Part 4 — Flask REST API (1:M) + Fetch UI</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #101b34;
+        --panel2: #0f1a30;
+        --text: #e7ecff;
+        --muted: #a8b3d6;
+        --accent: #ff4d6d;
+        --good: #2ecc71;
+        --bad: #ff6b6b;
+        --border: rgba(255, 255, 255, 0.08);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+        background: radial-gradient(1200px 800px at 20% 0%, #132553 0%, var(--bg) 55%);
+        color: var(--text);
+      }
+      header {
+        padding: 28px 20px 14px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      h1 { margin: 0 0 6px; font-size: 22px; }
+      p { margin: 0; color: var(--muted); }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 18px 20px 40px;
+        display: grid;
+        gap: 14px;
+        grid-template-columns: 1fr;
+      }
+      @media (min-width: 900px) {
+        main { grid-template-columns: 1fr 1fr; }
+      }
+      .card {
+        background: linear-gradient(180deg, var(--panel) 0%, var(--panel2) 100%);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px;
+      }
+      .card h2 { margin: 0 0 10px; font-size: 16px; }
+      label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+      input, select {
+        width: 100%;
+        padding: 10px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,0.03);
+        color: var(--text);
+        outline: none;
+      }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+      button {
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(255,255,255,0.05);
+        color: var(--text);
+        cursor: pointer;
+      }
+      button.primary {
+        background: linear-gradient(90deg, var(--accent), #ff8fab);
+        border: 0;
+        color: #120614;
+        font-weight: 700;
+      }
+      button.danger {
+        background: rgba(255, 77, 109, 0.12);
+        border-color: rgba(255, 77, 109, 0.35);
+      }
+      code {
+        background: rgba(255,255,255,0.06);
+        padding: 2px 6px;
+        border-radius: 8px;
+      }
+      pre {
+        margin: 10px 0 0;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: rgba(0, 0, 0, 0.22);
+        overflow: auto;
+        max-height: 360px;
+      }
+      .hint { color: var(--muted); font-size: 12px; }
+      .status {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .dot {
+        width: 10px; height: 10px; border-radius: 999px;
+        background: rgba(255,255,255,0.25);
+      }
+      .dot.ok { background: var(--good); }
+      .dot.bad { background: var(--bad); }
+      .split { display: grid; gap: 10px; grid-template-columns: 1fr; }
+      @media (min-width: 560px) { .split { grid-template-columns: 1fr 1fr; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Flask REST API — 1:M (Authors → Books)</h1>
+      <p>Browser UI using <code>fetch()</code>. Use this to validate full CRUD before connecting React.</p>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>Health + Quick Links</h2>
+        <div class="actions">
+          <button id="btnHealth" class="primary">Check /api/health</button>
+          <button id="btnRefresh">Refresh Lists</button>
+          <button id="btnDumpAuthors">GET /api/authors</button>
+          <button id="btnDumpBooks">GET /api/books</button>
+        </div>
+        <div class="status">
+          <span id="healthDot" class="dot"></span>
+          <span id="healthText">Not checked yet</span>
+        </div>
+        <pre id="out">Output will show here…</pre>
+        <p class="hint">Tip: open DevTools Console to see any network errors.</p>
+      </section>
+
+      <section class="card">
+        <h2>Create Author</h2>
+        <label>Name *</label>
+        <input id="authorName" placeholder="e.g. Ada Lovelace" />
+        <label>Email (unique, optional)</label>
+        <input id="authorEmail" placeholder="e.g. ada@example.com" />
+        <div class="actions">
+          <button id="btnCreateAuthor" class="primary">Create Author</button>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
+
+        <h2>Update / Delete Author</h2>
+        <div class="split">
+          <div>
+            <label>Pick Author</label>
+            <select id="authorSelect"></select>
+          </div>
+          <div>
+            <label>Include books</label>
+            <select id="includeBooks">
+              <option value="false">false</option>
+              <option value="true">true</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>New name</label>
+            <input id="authorNewName" placeholder="optional" />
+          </div>
+          <div>
+            <label>New email</label>
+            <input id="authorNewEmail" placeholder="optional / blank clears" />
+          </div>
+        </div>
+        <div class="actions">
+          <button id="btnGetAuthor">GET Author</button>
+          <button id="btnUpdateAuthor">PUT Author</button>
+          <button id="btnDeleteAuthor" class="danger">DELETE Author</button>
+        </div>
+        <p class="hint">Deleting an author also deletes their books (cascade).</p>
+      </section>
+
+      <section class="card">
+        <h2>Create Book</h2>
+        <label>Title *</label>
+        <input id="bookTitle" placeholder="e.g. The Mythical Man-Month" />
+        <div class="row">
+          <div>
+            <label>Year</label>
+            <input id="bookYear" placeholder="e.g. 1975" />
+          </div>
+          <div>
+            <label>ISBN (unique, optional)</label>
+            <input id="bookIsbn" placeholder="e.g. 978-..." />
+          </div>
+        </div>
+        <label>Author *</label>
+        <select id="bookAuthorSelect"></select>
+        <div class="actions">
+          <button id="btnCreateBook" class="primary">Create Book</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Update / Delete Book</h2>
+        <label>Pick Book</label>
+        <select id="bookSelect"></select>
+        <div class="row">
+          <div>
+            <label>New title</label>
+            <input id="bookNewTitle" placeholder="optional" />
+          </div>
+          <div>
+            <label>New year</label>
+            <input id="bookNewYear" placeholder="optional" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>New ISBN</label>
+            <input id="bookNewIsbn" placeholder="optional / blank clears" />
+          </div>
+          <div>
+            <label>Move to Author</label>
+            <select id="bookMoveAuthorSelect"></select>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="btnGetBook">GET Book</button>
+          <button id="btnUpdateBook">PUT Book</button>
+          <button id="btnDeleteBook" class="danger">DELETE Book</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

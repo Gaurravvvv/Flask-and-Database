@@ -1,21 +1,20 @@
 """
-Part 4: REST API with Flask
-===========================
-Build a JSON API for database operations (used by frontend apps, mobile apps, etc.)
+Part 4: REST API with Flask (1:M relationship + full CRUD)
+=========================================================
+Build a JSON API for database operations (used by React/frontends, mobile apps, etc.)
 
 What You'll Learn:
 - REST API concepts (GET, POST, PUT, DELETE)
 - JSON responses with jsonify
-- API error handling
-- Status codes
+- API error handling + status codes
+- 1:M relationship in SQLAlchemy (Author -> Books)
 - Testing APIs with curl or Postman
-
-Prerequisites: Complete part-3 (SQLAlchemy)
 """
 
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
+from sqlalchemy.exc import IntegrityError
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///api_demo.db'
@@ -28,147 +27,281 @@ db = SQLAlchemy(app)
 # MODELS
 # =============================================================================
 
+class Author(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(200), unique=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    books = db.relationship(
+        'Book',
+        back_populates='author',
+        cascade='all, delete-orphan',
+        lazy=True,
+    )
+
+    def to_dict(self, include_books: bool = False):
+        data = {
+            'id': self.id,
+            'name': self.name,
+            'email': self.email,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+        }
+        if include_books:
+            data['books'] = [b.to_dict(include_author=False) for b in self.books]
+        return data
+
+
 class Book(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
-    author = db.Column(db.String(100), nullable=False)
     year = db.Column(db.Integer)
     isbn = db.Column(db.String(20), unique=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-    def to_dict(self):  # Convert model to dictionary for JSON response
-        return {
+    author_id = db.Column(db.Integer, db.ForeignKey('author.id'), nullable=False)
+    author = db.relationship('Author', back_populates='books')
+
+    def to_dict(self, include_author: bool = True):  # Convert model to dictionary for JSON response
+        data = {
             'id': self.id,
             'title': self.title,
-            'author': self.author,
             'year': self.year,
             'isbn': self.isbn,
+            'author_id': self.author_id,
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
+        if include_author:
+            data['author'] = self.author.to_dict(include_books=False) if self.author else None
+        return data
+
+
+def json_error(message: str, status_code: int = 400, **extra):
+    payload = {'success': False, 'error': message}
+    payload.update(extra)
+    return jsonify(payload), status_code
+
+
+def get_json():
+    data = request.get_json(silent=True)
+    if data is None:
+        return None, json_error('Invalid or missing JSON body', 400)
+    return data, None
 
 
 # =============================================================================
 # REST API ROUTES
 # =============================================================================
 
-# GET /api/books - Get all books
+@app.route('/api/health', methods=['GET'])
+def health():
+    return jsonify({'success': True, 'status': 'ok'})
+
+
+# -----------------------------
+# Authors CRUD
+# -----------------------------
+@app.route('/api/authors', methods=['GET'])
+def get_authors():
+    authors = Author.query.order_by(Author.id.desc()).all()
+    return jsonify({'success': True, 'count': len(authors), 'authors': [a.to_dict() for a in authors]})
+
+
+@app.route('/api/authors/<int:author_id>', methods=['GET'])
+def get_author(author_id):
+    author = Author.query.get(author_id)
+    if not author:
+        return json_error('Author not found', 404)
+    include_books = request.args.get('include_books', 'false').lower() in ('1', 'true', 'yes')
+    return jsonify({'success': True, 'author': author.to_dict(include_books=include_books)})
+
+
+@app.route('/api/authors', methods=['POST'])
+def create_author():
+    data, err = get_json()
+    if err:
+        return err
+    if not data.get('name'):
+        return json_error('name is required', 400)
+
+    author = Author(name=data['name'].strip(), email=(data.get('email') or None))
+    db.session.add(author)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return json_error('email already exists', 400)
+
+    return jsonify({'success': True, 'message': 'Author created', 'author': author.to_dict()}), 201
+
+
+@app.route('/api/authors/<int:author_id>', methods=['PUT'])
+def update_author(author_id):
+    author = Author.query.get(author_id)
+    if not author:
+        return json_error('Author not found', 404)
+    data, err = get_json()
+    if err:
+        return err
+
+    if 'name' in data:
+        author.name = (data['name'] or '').strip()
+    if 'email' in data:
+        author.email = data['email'] or None
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return json_error('email already exists', 400)
+    return jsonify({'success': True, 'message': 'Author updated', 'author': author.to_dict()})
+
+
+@app.route('/api/authors/<int:author_id>', methods=['DELETE'])
+def delete_author(author_id):
+    author = Author.query.get(author_id)
+    if not author:
+        return json_error('Author not found', 404)
+    db.session.delete(author)  # cascades to books
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Author deleted'})
+
+
+# -----------------------------
+# Books CRUD (flat + nested)
+# -----------------------------
 @app.route('/api/books', methods=['GET'])
 def get_books():
-    books = Book.query.all()
-    return jsonify({  # Return JSON response
-        'success': True,
-        'count': len(books),
-        'books': [book.to_dict() for book in books]  # List comprehension to convert all
-    })
+    query = Book.query
+    author_id = request.args.get('author_id')
+    if author_id:
+        try:
+            query = query.filter_by(author_id=int(author_id))
+        except ValueError:
+            return json_error('author_id must be an integer', 400)
+
+    books = query.order_by(Book.id.desc()).all()
+    return jsonify({'success': True, 'count': len(books), 'books': [b.to_dict() for b in books]})
 
 
-# GET /api/books/<id> - Get single book
-@app.route('/api/books/<int:id>', methods=['GET'])
-def get_book(id):
-    book = Book.query.get(id)
-
+@app.route('/api/books/<int:book_id>', methods=['GET'])
+def get_book(book_id):
+    book = Book.query.get(book_id)
     if not book:
-        return jsonify({
-            'success': False,
-            'error': 'Book not found'
-        }), 404  # Return 404 status code
-
-    return jsonify({
-        'success': True,
-        'book': book.to_dict()
-    })
+        return json_error('Book not found', 404)
+    return jsonify({'success': True, 'book': book.to_dict()})
 
 
-# POST /api/books - Create new book
-@app.route('/api/books/', methods=['POST'])
+@app.route('/api/books', methods=['POST'])
 def create_book():
-    data = request.get_json()  # Get JSON data from request body
+    data, err = get_json()
+    if err:
+        return err
+    if not data.get('title'):
+        return json_error('title is required', 400)
+    if data.get('author_id') is None:
+        return json_error('author_id is required', 400)
 
-    # Validation
-    if not data:
-        return jsonify({'success': False, 'error': 'No data provided'}), 400
+    author = Author.query.get(data['author_id'])
+    if not author:
+        return json_error('Author not found for author_id', 404)
 
-    if not data.get('title') or not data.get('author'):
-        return jsonify({'success': False, 'error': 'Title and author are required'}), 400
-
-    # Check for duplicate ISBN
-    if data.get('isbn'):
-        existing = Book.query.filter_by(isbn=data['isbn']).first()
-        if existing:
-            return jsonify({'success': False, 'error': 'ISBN already exists'}), 400
-
-    # Create book
-    new_book = Book(
-        title=data['title'],
-        author=data['author'],
-        year=data.get('year'),  # Optional field
-        isbn=data.get('isbn')
+    book = Book(
+        title=data['title'].strip(),
+        year=data.get('year'),
+        isbn=data.get('isbn'),
+        author_id=author.id,
     )
+    db.session.add(book)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return json_error('isbn already exists', 400)
 
-    db.session.add(new_book)
-    db.session.commit()
-
-    return jsonify({
-        'success': True,
-        'message': 'Book created successfully',
-        'book': new_book.to_dict()
-    }), 201  # 201 = Created
+    return jsonify({'success': True, 'message': 'Book created', 'book': book.to_dict()}), 201
 
 
-# PUT /api/books/<id> - Update book
-@app.route('/api/books/<int:id>', methods=['PUT'])
-def update_book(id):
-    book = Book.query.get(id)
-
+@app.route('/api/books/<int:book_id>', methods=['PUT'])
+def update_book(book_id):
+    book = Book.query.get(book_id)
     if not book:
-        return jsonify({'success': False, 'error': 'Book not found'}), 404
+        return json_error('Book not found', 404)
+    data, err = get_json()
+    if err:
+        return err
 
-    data = request.get_json()
-
-    if not data:
-        return jsonify({'success': False, 'error': 'No data provided'}), 400
-
-    # Update fields if provided
     if 'title' in data:
-        book.title = data['title']
-    if 'author' in data:
-        book.author = data['author']
+        book.title = (data['title'] or '').strip()
     if 'year' in data:
         book.year = data['year']
     if 'isbn' in data:
-        book.isbn = data['isbn']
+        book.isbn = data['isbn'] or None
+    if 'author_id' in data:
+        author = Author.query.get(data['author_id'])
+        if not author:
+            return json_error('Author not found for author_id', 404)
+        book.author_id = author.id
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return json_error('isbn already exists', 400)
 
-    return jsonify({
-        'success': True,
-        'message': 'Book updated successfully',
-        'book': book.to_dict()
-    })
+    return jsonify({'success': True, 'message': 'Book updated', 'book': book.to_dict()})
 
 
-# DELETE /api/books/<id> - Delete book
-@app.route('/api/books/<int:id>', methods=['DELETE'])
-def delete_book(id):
-    book = Book.query.get(id)
-
+@app.route('/api/books/<int:book_id>', methods=['DELETE'])
+def delete_book(book_id):
+    book = Book.query.get(book_id)
     if not book:
-        return jsonify({'success': False, 'error': 'Book not found'}), 404
-
+        return json_error('Book not found', 404)
     db.session.delete(book)
     db.session.commit()
+    return jsonify({'success': True, 'message': 'Book deleted'})
 
-    return jsonify({
-        'success': True,
-        'message': 'Book deleted successfully'
-    })
+
+@app.route('/api/authors/<int:author_id>/books', methods=['GET'])
+def get_author_books(author_id):
+    author = Author.query.get(author_id)
+    if not author:
+        return json_error('Author not found', 404)
+    books = Book.query.filter_by(author_id=author_id).order_by(Book.id.desc()).all()
+    return jsonify({'success': True, 'count': len(books), 'author': author.to_dict(), 'books': [b.to_dict() for b in books]})
+
+
+@app.route('/api/authors/<int:author_id>/books', methods=['POST'])
+def create_author_book(author_id):
+    author = Author.query.get(author_id)
+    if not author:
+        return json_error('Author not found', 404)
+    data, err = get_json()
+    if err:
+        return err
+    if not data.get('title'):
+        return json_error('title is required', 400)
+
+    book = Book(
+        title=data['title'].strip(),
+        year=data.get('year'),
+        isbn=data.get('isbn'),
+        author_id=author.id,
+    )
+    db.session.add(book)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return json_error('isbn already exists', 400)
+    return jsonify({'success': True, 'message': 'Book created for author', 'book': book.to_dict()}), 201
 
 
 # =============================================================================
 # BONUS: Search and Filter
 # =============================================================================
 
-# GET /api/books/search?q=python&author=john
+# GET /api/books/search?q=python&author_id=1
 @app.route('/api/books/search', methods=['GET'])
 def search_books():
     query = Book.query
@@ -178,15 +311,21 @@ def search_books():
     if title:
         query = query.filter(Book.title.ilike(f'%{title}%'))  # Case-insensitive LIKE
 
-    # Filter by author
-    author = request.args.get('author')
-    if author:
-        query = query.filter(Book.author.ilike(f'%{author}%'))
+    # Filter by author_id
+    author_id = request.args.get('author_id')
+    if author_id:
+        try:
+            query = query.filter_by(author_id=int(author_id))
+        except ValueError:
+            return json_error('author_id must be an integer', 400)
 
     # Filter by year
     year = request.args.get('year')
     if year:
-        query = query.filter_by(year=int(year))
+        try:
+            query = query.filter_by(year=int(year))
+        except ValueError:
+            return json_error('year must be an integer', 400)
 
     books = query.all()
 
@@ -203,82 +342,7 @@ def search_books():
 
 @app.route('/')
 def index():
-    return '''
-    <html>
-    <head>
-        <title>Part 4 - REST API</title>
-        <style>
-            body { font-family: Arial, sans-serif; margin: 40px; background: #1a1a2e; color: #eee; }
-            h1 { color: #e94560; }
-            .endpoint { background: #16213e; padding: 15px; margin: 10px 0; border-radius: 8px; border-left: 4px solid #e94560; }
-            .method { display: inline-block; padding: 4px 8px; border-radius: 4px; font-weight: bold; margin-right: 10px; }
-            .get { background: #27ae60; }
-            .post { background: #f39c12; }
-            .put { background: #3498db; }
-            .delete { background: #e74c3c; }
-            code { background: #0f3460; padding: 2px 6px; border-radius: 3px; }
-            pre { background: #0f3460; padding: 15px; border-radius: 8px; overflow-x: auto; }
-            a { color: #e94560; }
-        </style>
-    </head>
-    <body>
-        <h1>Part 4: REST API Demo</h1>
-        <p>This is a JSON API - use curl, Postman, or JavaScript fetch() to test!</p>
-
-        <h2>API Endpoints:</h2>
-
-        <div class="endpoint">
-            <span class="method get">GET</span>
-            <code>/api/books</code> - Get all books
-            <br><a href="/api/books" target="_blank">Try it →</a>
-        </div>
-
-        <div class="endpoint">
-            <span class="method get">GET</span>
-            <code>/api/books/&lt;id&gt;</code> - Get single book
-        </div>
-
-        <div class="endpoint">
-            <span class="method post">POST</span>
-            <code>/api/books</code> - Create new book
-        </div>
-
-        <div class="endpoint">
-            <span class="method put">PUT</span>
-            <code>/api/books/&lt;id&gt;</code> - Update book
-        </div>
-
-        <div class="endpoint">
-            <span class="method delete">DELETE</span>
-            <code>/api/books/&lt;id&gt;</code> - Delete book
-        </div>
-
-        <div class="endpoint">
-            <span class="method get">GET</span>
-            <code>/api/books/search?q=&lt;title&gt;&author=&lt;name&gt;</code> - Search books
-        </div>
-
-        <h2>Test with curl:</h2>
-        <pre>
-# Get all books
-curl http://localhost:5000/api/books
-
-# Create a book
-curl -X POST http://localhost:5000/api/books \\
-  -H "Content-Type: application/json" \\
-  -d '{"title": "Flask Web Development", "author": "Miguel Grinberg", "year": 2018}'
-
-# Update a book
-curl -X PUT http://localhost:5000/api/books/1 \\
-  -H "Content-Type: application/json" \\
-  -d '{"year": 2023}'
-
-# Delete a book
-curl -X DELETE http://localhost:5000/api/books/1
-        </pre>
-    </body>
-    </html>
-    '''
+    return render_template('index.html')
 
 
 # =============================================================================
@@ -289,15 +353,25 @@ def init_db():
     with app.app_context():
         db.create_all()
 
-        if Book.query.count() == 0:
+        # NOTE: If you previously ran an older version of this project, you may have an
+        # existing sqlite DB with the old schema. If you get "no such column" errors,
+        # delete the `api_demo.db` file and re-run.
+
+        if Author.query.count() == 0 and Book.query.count() == 0:
+            a1 = Author(name='Eric Matthes', email='eric@example.com')
+            a2 = Author(name='Miguel Grinberg', email='miguel@example.com')
+            a3 = Author(name='Robert C. Martin', email='unclebob@example.com')
+            db.session.add_all([a1, a2, a3])
+            db.session.flush()
+
             sample_books = [
-                Book(title='Python Crash Course', author='Eric Matthes', year=2019, isbn='978-1593279288'),
-                Book(title='Flask Web Development', author='Miguel Grinberg', year=2018, isbn='978-1491991732'),
-                Book(title='Clean Code', author='Robert C. Martin', year=2008, isbn='978-0132350884'),
+                Book(title='Python Crash Course', year=2019, isbn='978-1593279288', author_id=a1.id),
+                Book(title='Flask Web Development', year=2018, isbn='978-1491991732', author_id=a2.id),
+                Book(title='Clean Code', year=2008, isbn='978-0132350884', author_id=a3.id),
             ]
             db.session.add_all(sample_books)
             db.session.commit()
-            print('Sample books added!')
+            print('Sample authors + books added!')
 
 
 if __name__ == '__main__':
