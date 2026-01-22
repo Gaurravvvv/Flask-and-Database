@@ -162,7 +162,7 @@ document.getElementById("btnCreateBook").addEventListener("click", async () => {
     const title = document.getElementById("bookTitle").value.trim();
     const yearRaw = document.getElementById("bookYear").value.trim();
     const isbn = document.getElementById("bookIsbn").value.trim();
-    const author_id = Number(bookAuthorSelect.value);
+    const author_id = bookAuthorSelect.value;
     const payload = { title, author_id };
     if (yearRaw) payload.year = Number(yearRaw);
     if (isbn) payload.isbn = isbn;
@@ -195,7 +195,7 @@ document.getElementById("btnUpdateBook").addEventListener("click", async () => {
     if (title !== "") payload.title = title;
     if (year !== "") payload.year = year === "" ? null : Number(year);
     if (isbn !== "") payload.isbn = isbn; // blank clears on backend
-    if (moveAuthorId !== "") payload.author_id = Number(moveAuthorId);
+    if (moveAuthorId !== "") payload.author_id = moveAuthorId;
 
     const data = await api(`/api/books/${id}`, { method: "PUT", body: JSON.stringify(payload) });
     setOutput(data);
